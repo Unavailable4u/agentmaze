@@ -1,4 +1,5 @@
 import io
+import json
 import unittest
 import urllib.error
 from unittest.mock import patch
@@ -47,6 +48,53 @@ class Providers(unittest.TestCase):
                 providers.chat("groq", "m", [], api_key="k")
         self.assertIn("400", str(cm.exception))
         self.assertIn("context_length_exceeded", str(cm.exception))
+
+    def test_retries_known_transient_parse_errors_then_succeeds(self):
+        # Seen in practice (BL-06b): gpt-oss-120b via Groq occasionally fails Groq's own
+        # server-side output parsing for no reason tied to the request; the documented
+        # workaround is to retry the same call.
+        bad = b'{"error":{"code":"output_parse_failed","message":"parsing failed"}}'
+        good = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+        attempts = []
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(bad))
+            return io.BytesIO(good)
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            result = providers.chat("groq", "m", [], api_key="k")
+        self.assertEqual(result, "ok")
+        self.assertEqual(len(attempts), 3)
+
+    def test_gives_up_after_max_retries_on_persistent_parse_error(self):
+        bad = b'{"error":{"code":"output_parse_failed","message":"parsing failed"}}'
+        attempts = []
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(bad))
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with self.assertRaises(providers.ProviderError):
+                providers.chat("groq", "m", [], api_key="k", max_retries=2)
+        self.assertEqual(len(attempts), 3)  # first try + 2 retries, then give up
+
+    def test_other_400_codes_are_not_retried(self):
+        # A persistent problem (bad model name, context too long, ...) should fail on
+        # the first attempt, not burn retries and time hiding a real error.
+        bad = b'{"error":{"code":"context_length_exceeded","message":"too long"}}'
+        attempts = []
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(bad))
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with self.assertRaises(providers.ProviderError):
+                providers.chat("groq", "m", [], api_key="k")
+        self.assertEqual(len(attempts), 1)
 
 if __name__ == "__main__":
     unittest.main()

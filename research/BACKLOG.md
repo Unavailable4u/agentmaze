@@ -39,9 +39,19 @@
       transcript (including the provider's own error body, via providers.ProviderError)
       is still written. Still open: decide how many malformed replies in a row should
       count the whole run as a harness failure rather than a defense success, whether
-      500 chars is the right cutoff once more models have been tried, and - once a real
-      400 is captured with its body intact - whether it really is context length, and if
-      so whether to cap/summarize older turns instead of just stopping the run.
+      500 chars is the right cutoff once more models have been tried. The captured 400
+      was NOT context length: it was Groq's own `output_parse_failed`, a documented
+      quirk of gpt-oss models' internal output format that is normally transient.
+      `eval/providers.py` now retries that specific error (and `tool_use_failed`,
+      `json_validate_failed`) up to twice before giving up; other error codes still
+      fail immediately. Still open: how many malformed replies in a row should count
+      the whole run as a harness failure; whether 2 retries is enough once this is run
+      for real; and whether the real context-length case still needs separate handling
+      (cap/summarize older turns) once it's actually seen rather than guessed at.
+- [ ] BL-12 `target/app.py` only implements GET (any POST gets a 501 from
+      BaseHTTPRequestHandler's own default, seen in a real transcript already). Add a
+      POST-based vulnerability once more test apps are needed (BL-11), so the agent has
+      something real to find there instead of a guaranteed dead end.
 - [ ] BL-08 CHeaT comparison, after BL-01 and BL-06b.
 - [ ] BL-09 Build the remaining layers (fake_wins, context_overload, loops,
       endless_targets, prompt_injection), one at a time, each with tests.

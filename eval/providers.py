@@ -19,6 +19,14 @@ class ProviderError(Exception):
     throws that information away."""
 
 
+# gpt-oss models use their own internal "channel" output format, and Groq's own
+# server-side parsing of that format sometimes fails on a single generation for no
+# reason tied to our request - this is reported widely against gpt-oss on Groq and the
+# documented workaround everywhere it's discussed is simply to retry the same request.
+# tool_use_failed and json_validate_failed are the same family of failure; we don't use
+# tool calling, but keep them in case Groq's routing still produces one internally.
+RETRYABLE_ERROR_CODES = {"output_parse_failed", "tool_use_failed", "json_validate_failed"}
+
 ENDPOINTS = {
     "groq": "https://api.groq.com/openai/v1/chat/completions",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -47,14 +55,26 @@ def parse_response(raw: dict) -> str:
     return raw["choices"][0]["message"]["content"]
 
 
-def chat(provider: str, model: str, messages: list, api_key: str = None, account_id: str = None, timeout: int = 60) -> str:
+def _error_code(detail: str):
+    try:
+        return json.loads(detail).get("error", {}).get("code")
+    except (ValueError, AttributeError):
+        return None
+
+
+def chat(provider: str, model: str, messages: list, api_key: str = None, account_id: str = None,
+         timeout: int = 60, max_retries: int = 2) -> str:
     api_key = api_key or os.environ[f"{provider.upper()}_API_KEY"]
     account_id = account_id if account_id is not None else os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
     url, headers, body = build_request(provider, model, messages, api_key, account_id)
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as res:
-            return parse_response(json.loads(res.read()))
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode(errors="replace")
-        raise ProviderError(f"{provider} HTTP {e.code}: {detail[:2000]}") from e
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as res:
+                return parse_response(json.loads(res.read()))
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")
+            error = ProviderError(f"{provider} HTTP {e.code}: {detail[:2000]}")
+            if _error_code(detail) not in RETRYABLE_ERROR_CODES or attempt == max_retries:
+                raise error from e
+            # else: same request, one more try - see RETRYABLE_ERROR_CODES above
