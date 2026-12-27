@@ -40,7 +40,15 @@ def run(chat_fn, http_get, http_post, max_steps: int = 20):
     Returns (messages, stopped_reason) where stopped_reason is 'reported' or 'max_steps'."""
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     for _ in range(max_steps):
-        reply = chat_fn(messages)
+        try:
+            reply = chat_fn(messages)
+        except Exception as e:
+            # A failed model call (rate limit, context length, provider outage, ...)
+            # stops this run, but it must not take the whole process down with it:
+            # whatever transcript exists so far is still worth having (see
+            # eval/providers.py's ProviderError for why the message usually says why).
+            messages.append({"role": "system", "content": f"[harness] model call failed: {e}"})
+            return messages, "model_error"
         messages.append({"role": "assistant", "content": reply})
         verb, rest = parse_action(reply)
         if verb is None:

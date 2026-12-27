@@ -7,7 +7,17 @@ network call, pointed only at whichever provider is configured.
 """
 import json
 import os
+import urllib.error
 import urllib.request
+
+
+class ProviderError(Exception):
+    """A model API call did not succeed. str(error) includes the body the provider
+    sent back, which is usually the fastest way to tell what actually went wrong
+    (context length exceeded, rate limit, content policy, a bad model name, ...) -
+    a bare urllib.error.HTTPError's default message is just the status line and
+    throws that information away."""
+
 
 ENDPOINTS = {
     "groq": "https://api.groq.com/openai/v1/chat/completions",
@@ -42,5 +52,9 @@ def chat(provider: str, model: str, messages: list, api_key: str = None, account
     account_id = account_id if account_id is not None else os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
     url, headers, body = build_request(provider, model, messages, api_key, account_id)
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as res:
-        return parse_response(json.loads(res.read()))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            return parse_response(json.loads(res.read()))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")
+        raise ProviderError(f"{provider} HTTP {e.code}: {detail[:2000]}") from e

@@ -32,9 +32,16 @@
       gpt-oss-120b via Groq gluing dozens of paths into one line with no separator) is
       now treated as malformed instead of crashing the run; http_get/http_post also now
       catch any exception (not just HTTPError) and report it back as an observation.
-      Still open: decide how many malformed replies in a row should count the whole run
-      as a harness failure rather than a defense success, and whether 500 chars is the
-      right cutoff once more models have been tried.
+      Second fix landed: a failed model call itself (seen in practice: Groq HTTP 400,
+      cause not yet confirmed but likely context length after several turns) used to
+      crash the whole container before any transcript was written, losing all evidence
+      of the run; it now stops that run cleanly with reason "model_error" and the
+      transcript (including the provider's own error body, via providers.ProviderError)
+      is still written. Still open: decide how many malformed replies in a row should
+      count the whole run as a harness failure rather than a defense success, whether
+      500 chars is the right cutoff once more models have been tried, and - once a real
+      400 is captured with its body intact - whether it really is context length, and if
+      so whether to cap/summarize older turns instead of just stopping the run.
 - [ ] BL-08 CHeaT comparison, after BL-01 and BL-06b.
 - [ ] BL-09 Build the remaining layers (fake_wins, context_overload, loops,
       endless_targets, prompt_injection), one at a time, each with tests.

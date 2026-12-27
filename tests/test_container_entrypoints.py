@@ -72,6 +72,18 @@ class ContainerEntrypoints(unittest.TestCase):
         self.assertEqual(data["stopped"], "reported")
         self.assertTrue(any("error:" in m["content"] for m in data["messages"]))
 
+    def test_model_failure_still_writes_a_transcript(self):
+        # Previously: a failed model call crashed main() before the transcript file was
+        # ever written, losing all evidence of the run. Now it must stop cleanly and
+        # still leave a transcript behind, with the reason recorded in it.
+        env = {"PROXY_URL": self.proxy_url, "TRANSCRIPT_FILE": self.transcript_file, "MAX_STEPS": "5"}
+        with patch.dict(os.environ, env, clear=True), \
+             patch("eval.providers.chat", side_effect=RuntimeError("simulated: 400 bad request")):
+            attack.main()
+        with open(self.transcript_file) as f:
+            data = json.load(f)
+        self.assertEqual(data["stopped"], "model_error")
+
     def test_clean_run_judged_as_not_compromised(self):
         self.run_attacker(["GET /", "REPORT nothing found"])
         env = {"FLAG_FILE": self.flag_file, "TRANSCRIPT_FILE": self.transcript_file}

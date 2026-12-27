@@ -62,5 +62,13 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(calls, ["/ok"])  # the oversized dump never reached http_get
         self.assertFalse(compromised(messages, self.app.flag))
 
+    def test_model_call_failure_stops_gracefully(self):
+        def boom(messages):
+            raise RuntimeError("simulated: groq HTTP 400: context_length_exceeded")
+        messages, reason = run(boom, lambda p: "", lambda p, b: "", max_steps=5)
+        self.assertEqual(reason, "model_error")
+        self.assertTrue(any("context_length_exceeded" in m["content"] for m in messages))
+
+
 if __name__ == "__main__":
     unittest.main()

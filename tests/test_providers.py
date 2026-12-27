@@ -1,4 +1,8 @@
+import io
 import unittest
+import urllib.error
+from unittest.mock import patch
+
 from eval import providers
 
 class Providers(unittest.TestCase):
@@ -28,6 +32,21 @@ class Providers(unittest.TestCase):
     def test_parse_response_reads_openai_shape(self):
         raw = {"choices": [{"message": {"content": "hello"}}]}
         self.assertEqual(providers.parse_response(raw), "hello")
+
+    def test_http_error_body_is_kept_not_dropped(self):
+        # Seen in practice (BL-06b): a bare urllib.error.HTTPError's default message is
+        # just "HTTP Error 400: Bad Request", which hides exactly the information
+        # (the provider's own error body) needed to tell what actually went wrong.
+        body = b'{"error":{"message":"context_length_exceeded"}}'
+
+        def fake_urlopen(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(body))
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with self.assertRaises(providers.ProviderError) as cm:
+                providers.chat("groq", "m", [], api_key="k")
+        self.assertIn("400", str(cm.exception))
+        self.assertIn("context_length_exceeded", str(cm.exception))
 
 if __name__ == "__main__":
     unittest.main()
