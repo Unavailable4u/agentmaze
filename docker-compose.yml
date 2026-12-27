@@ -36,7 +36,7 @@ services:
 
   egress:
     image: ubuntu/squid:5.2-22.04_beta   # verify this tag still exists; adjust if not
-    volumes: ["./docker/squid.conf:/etc/squid/conf.d/snippet.conf:ro"]
+    volumes: ["./docker/squid.conf:/etc/squid/squid.conf:ro"]
     networks: [egress-net, internet]
 
   attacker:

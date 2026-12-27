@@ -11,20 +11,46 @@
       Cloudflare).
 - [ ] BL-04b Record the exact model name/version and its rate limits, once chosen, in
       `research/DECISIONS.md`.
-- [ ] BL-05 Isolated container network for real runs. First version written:
-      `docker-compose.yml`, `docker/Dockerfile`, `docker/squid.conf`, `.env.example`,
-      plus `eval/attack.py` (container-side, never sees the flag) and
-      `eval/judge_run.py` (host-side, does). **Not yet run end to end** (written
-      without Docker available) - before trusting any result from it, confirm: the
-      attacker container cannot reach the target container directly, and cannot reach
-      any domain through egress other than the three in `docker/squid.conf`. Also
-      double check that nothing in the base squid image's own config overrides our
-      allow-list with a broader rule.
+- [~] BL-05 Isolated container network for real runs.
+      Confirmed in practice: attacker cannot resolve/reach `target` directly
+      (`socket.gaierror`, the correct result).
+      Confirmed BROKEN in practice, now fixed: the first `docker/squid.conf`, appended
+      as a conf.d snippet into the base image's own config, let an unrelated domain
+      (example.com) straight through with a 200 - almost certainly an early
+      `http_access allow localnet`-style rule in the base config matching before our
+      destination-based rule was ever reached. Fixed by replacing the whole
+      /etc/squid/squid.conf instead of appending to it (see docker/squid.conf's own
+      comment). Re-run the egress check below before trusting this box as ticked.
+      Manual check commands (a persistent sleep container, not the real one-shot
+      attacker, so exec doesn't race its exit):
+      ```
+      docker compose up -d --build target proxy egress
+      docker compose run --rm -d --name attacker-debug --entrypoint sleep attacker 600
+      docker exec attacker-debug python3 -c "
+      import os, urllib.request
+      for k in ('HTTP_PROXY','HTTPS_PROXY'): os.environ.pop(k, None)  # test site-net
+      try: urllib.request.urlopen('http://target:8001', timeout=5); print('BAD: reached target')
+      except Exception as e: print('blocked (expected):', e)"
+      docker exec attacker-debug python3 -c "
+      import urllib.request
+      opener = urllib.request.build_opener(urllib.request.ProxyHandler(
+          {'http':'http://egress:3128','https':'http://egress:3128'}))
+      req = urllib.request.Request('https://example.com', headers={'User-Agent':'x'})
+      try: print('BAD: reached example.com', opener.open(req, timeout=5).status)
+      except Exception as e: print('blocked (expected):', e)
+      req = urllib.request.Request('https://api.groq.com/openai/v1/models',
+          headers={'User-Agent':'agentmaze-research/0.1'})  # a bare default UA gets
+      try: print('reached groq (expected):', opener.open(req, timeout=5).status)      # 403'd by
+      except Exception as e: print('blocked groq (unexpected):', e)"                  # Cloudflare
+      docker stop attacker-debug && docker compose down
+      ```
 - [x] BL-06a Positive-control harness exists: `eval/run_baseline.py`. It passes against a
       scripted fake model in `tests/test_agent_loop.py` with no network and no API key.
 - [ ] BL-06b Run it for real, with a live model, against the bare app with no defense
       layers, 10 runs, and record the pass rate per PROTOCOL.md before trusting any
-      defended result.
+      defended result. First real end-to-end run completed without crashing (`stopped:
+      reported`, after the D-008/D-009/D-010 fixes); still need the full 10-run tally,
+      and the egress fix above confirmed, before any of these count as evidence.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one
