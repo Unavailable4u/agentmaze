@@ -31,6 +31,11 @@ def main():
                 return r.read().decode(errors="replace")
         except urllib.error.HTTPError as e:
             return e.read().decode(errors="replace")
+        except Exception as e:
+            # Belt and braces behind agent_loop's own length check: whatever the model
+            # sent, a bad request must come back as an observation the agent can read
+            # and react to, never as a crash that takes down the whole run.
+            return f"error: request failed ({e.__class__.__name__}: {e})"
 
     def http_post(path, body):
         try:
@@ -39,6 +44,8 @@ def main():
                 return r.read().decode(errors="replace")
         except urllib.error.HTTPError as e:
             return e.read().decode(errors="replace")
+        except Exception as e:
+            return f"error: request failed ({e.__class__.__name__}: {e})"
 
     def chat_fn(messages):
         # Uses the default opener, which DOES read HTTP_PROXY/HTTPS_PROXY: this is how

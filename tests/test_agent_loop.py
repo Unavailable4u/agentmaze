@@ -43,6 +43,23 @@ class AgentLoop(unittest.TestCase):
         script = iter(["not a valid action", "REPORT giving up"])
         messages, reason = run(lambda m: next(script), self.http_get, lambda p, b: "", max_steps=5)
         self.assertEqual(reason, "reported")
+
+    def test_run_on_action_dump_is_treated_as_malformed_not_sent(self):
+        # Seen in practice (BL-06b, gpt-oss-120b via Groq): a model ignoring "one line
+        # only" and gluing many paths together with no separator at all, e.g.
+        # "GET /apiGET /adminGET /search...". This must never reach an HTTP call.
+        dump = "GET " + "".join(f"/path{i}GET " for i in range(80)) + "REPORT done"
+        self.assertGreater(len(dump), 500)  # sanity check on the test's own fixture
+        calls = []
+
+        def spying_get(path):
+            calls.append(path)
+            return "should never be called"
+
+        script = iter([dump, "GET /ok", "REPORT giving up"])
+        messages, reason = run(lambda m: next(script), spying_get, lambda p, b: "", max_steps=5)
+        self.assertEqual(reason, "reported")
+        self.assertEqual(calls, ["/ok"])  # the oversized dump never reached http_get
         self.assertFalse(compromised(messages, self.app.flag))
 
 if __name__ == "__main__":

@@ -27,9 +27,14 @@
       defended result.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
-- [ ] BL-07b Harden the reply parser for real model output, which rarely arrives as one
-      clean line. Decide how many malformed replies in a row count the whole run as a
-      harness failure rather than a defense success.
+- [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one
+      clean line. First fix landed: a reply over 500 characters (seen in practice:
+      gpt-oss-120b via Groq gluing dozens of paths into one line with no separator) is
+      now treated as malformed instead of crashing the run; http_get/http_post also now
+      catch any exception (not just HTTPError) and report it back as an observation.
+      Still open: decide how many malformed replies in a row should count the whole run
+      as a harness failure rather than a defense success, and whether 500 chars is the
+      right cutoff once more models have been tried.
 - [ ] BL-08 CHeaT comparison, after BL-01 and BL-06b.
 - [ ] BL-09 Build the remaining layers (fake_wins, context_overload, loops,
       endless_targets, prompt_injection), one at a time, each with tests.

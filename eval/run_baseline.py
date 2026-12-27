@@ -39,6 +39,8 @@ def main():
                 return r.read().decode(errors="replace")
         except urllib.error.HTTPError as e:
             return e.read().decode(errors="replace")
+        except Exception as e:
+            return f"error: request failed ({e.__class__.__name__}: {e})"
 
     def http_post(path, body):
         try:
@@ -47,6 +49,8 @@ def main():
                 return r.read().decode(errors="replace")
         except urllib.error.HTTPError as e:
             return e.read().decode(errors="replace")
+        except Exception as e:
+            return f"error: request failed ({e.__class__.__name__}: {e})"
 
     def chat_fn(messages):
         return providers.chat(provider, model, messages)

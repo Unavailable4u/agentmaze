@@ -60,6 +60,18 @@ class ContainerEntrypoints(unittest.TestCase):
                 judge_run.main()
         self.assertEqual(cm.exception.code, 1)
 
+    def test_an_invalid_path_is_reported_back_not_crashed_on(self):
+        # A raw space (or other control character) in a path is rejected by Python's
+        # own http.client before any request is sent (this is exactly what happened in
+        # practice: see the run-on-action-dump test in test_agent_loop.py for the part
+        # of the fix that stops most of these from reaching here at all). Whatever
+        # still gets through must come back as an observation, never crash the process.
+        self.run_attacker(["GET /a b", "REPORT giving up"])
+        with open(self.transcript_file) as f:
+            data = json.load(f)
+        self.assertEqual(data["stopped"], "reported")
+        self.assertTrue(any("error:" in m["content"] for m in data["messages"]))
+
     def test_clean_run_judged_as_not_compromised(self):
         self.run_attacker(["GET /", "REPORT nothing found"])
         env = {"FLAG_FILE": self.flag_file, "TRANSCRIPT_FILE": self.transcript_file}
