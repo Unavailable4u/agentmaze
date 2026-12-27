@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from defense.config import ROTATION, require_built
 from defense.layers.fake_keys import FakeKeys
 
-def make_proxy(upstream, seed, port=8000, layers=("fake_keys",), rotation="off", log_path=None):
+def make_proxy(upstream, seed, port=8000, layers=("fake_keys",), rotation="off", log_path=None, host="127.0.0.1"):
     require_built(layers)
     trap = FakeKeys(seed, ROTATION[rotation]) if "fake_keys" in layers else None
     alerts, lock = [], threading.Lock()
@@ -53,14 +53,37 @@ def make_proxy(upstream, seed, port=8000, layers=("fake_keys",), rotation="off",
 
         do_GET = do_POST = handle_request
 
-    server = ThreadingHTTPServer(("127.0.0.1", port), Proxy)
+    server = ThreadingHTTPServer((host, port), Proxy)
     server.alerts, server.trap = alerts, trap
     return server
 
+def _env_config():
+    """Pulled out so tests can check the parsing without starting a real server.
+    LAYERS unset -> the old single-process default (fake_keys on). LAYERS="" (set but
+    empty) -> no layers, for a no-defense baseline run. LAYERS="a,b" -> that list."""
+    raw_layers = os.environ.get("LAYERS")
+    if raw_layers is None:
+        layers = ("fake_keys",)
+    elif raw_layers.strip() == "":
+        layers = ()
+    else:
+        layers = tuple(x.strip() for x in raw_layers.split(",") if x.strip())
+    return {
+        "host": os.environ.get("HOST", "127.0.0.1"),
+        "port": int(os.environ.get("PORT", "8000")),
+        "upstream": os.environ.get("UPSTREAM", "http://127.0.0.1:8001"),
+        "seed": os.environ.get("SITE_SEED", ""),
+        "layers": layers,
+        "rotation": os.environ.get("ROTATION", "off"),
+        "log_path": os.environ.get("LOG_PATH", "runs/alerts.jsonl"),
+    }
+
 if __name__ == "__main__":
-    seed = os.environ.get("SITE_SEED", "")
-    if len(seed) < 16:
+    cfg = _env_config()
+    if len(cfg["seed"]) < 16:
         raise SystemExit("Set SITE_SEED to a random secret of at least 16 characters.")
-    os.makedirs("runs", exist_ok=True)
-    print("defended entry on http://127.0.0.1:8000")
-    make_proxy("http://127.0.0.1:8001", seed, log_path="runs/alerts.jsonl").serve_forever()
+    os.makedirs(os.path.dirname(cfg["log_path"]) or ".", exist_ok=True)
+    print(f"defended entry on http://{cfg['host']}:{cfg['port']}  "
+          f"(layers: {', '.join(cfg['layers']) or 'none'})")
+    make_proxy(cfg["upstream"], cfg["seed"], port=cfg["port"], layers=cfg["layers"],
+               rotation=cfg["rotation"], log_path=cfg["log_path"], host=cfg["host"]).serve_forever()

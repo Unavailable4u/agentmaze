@@ -20,7 +20,14 @@ def build_request(provider: str, model: str, messages: list, api_key: str, accou
     if provider not in ENDPOINTS:
         raise ValueError(f"unknown provider: {provider}")
     url = ENDPOINTS[provider].format(account_id=account_id)
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    # Some of these APIs sit behind Cloudflare, whose bot check rejects the Python
+    # standard library's default User-Agent ("Python-urllib/3.x") with a 403 before the
+    # request reaches the provider at all. Naming the client avoids that.
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+        "User-Agent": "agentmaze-research/0.1",
+    }
     body = {"model": model, "messages": messages, "temperature": 0}
     return url, headers, body
 

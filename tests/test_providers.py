@@ -9,6 +9,14 @@ class Providers(unittest.TestCase):
         self.assertEqual(headers["Authorization"], "Bearer k")
         self.assertEqual(body["model"], "llama-3.3-70b-versatile")
 
+    def test_request_names_a_user_agent(self):
+        # A missing or default User-Agent gets this exact request blocked by Cloudflare's
+        # bot check in front of some providers (seen in practice against Groq): a 403
+        # with no body shaped like the provider's own errors.
+        _, headers, _ = providers.build_request("groq", "m", [], "k")
+        self.assertIn("User-Agent", headers)
+        self.assertNotIn("python-urllib", headers["User-Agent"].lower())
+
     def test_cloudflare_fills_account_id(self):
         url, _, _ = providers.build_request("cloudflare", "m", [], "k", account_id="acct123")
         self.assertIn("acct123", url)

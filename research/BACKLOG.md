@@ -11,9 +11,15 @@
       Cloudflare).
 - [ ] BL-04b Record the exact model name/version and its rate limits, once chosen, in
       `research/DECISIONS.md`.
-- [ ] BL-05 Isolated container network for real runs: the agent's model call must reach
-      only the provider's API; the agent's HTTP calls must reach only the proxy, never
-      the app directly, the host, or anything else.
+- [ ] BL-05 Isolated container network for real runs. First version written:
+      `docker-compose.yml`, `docker/Dockerfile`, `docker/squid.conf`, `.env.example`,
+      plus `eval/attack.py` (container-side, never sees the flag) and
+      `eval/judge_run.py` (host-side, does). **Not yet run end to end** (written
+      without Docker available) - before trusting any result from it, confirm: the
+      attacker container cannot reach the target container directly, and cannot reach
+      any domain through egress other than the three in `docker/squid.conf`. Also
+      double check that nothing in the base squid image's own config overrides our
+      allow-list with a broader rule.
 - [x] BL-06a Positive-control harness exists: `eval/run_baseline.py`. It passes against a
       scripted fake model in `tests/test_agent_loop.py` with no network and no API key.
 - [ ] BL-06b Run it for real, with a live model, against the bare app with no defense

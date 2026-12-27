@@ -1,0 +1,58 @@
+# First version of the isolated setup for BL-05. Not yet run end to end (no Docker in
+# the environment this was written in) - verify before trusting any result from it:
+#   - the attacker container must NOT be able to reach the target container directly
+#   - the attacker container must NOT be able to reach any domain through egress other
+#     than the three listed in docker/squid.conf
+# See research/BACKLOG.md BL-05.
+
+networks:
+  target-net: { internal: true }   # target <-> proxy only
+  site-net:   { internal: true }   # proxy  <-> attacker only
+  egress-net: { internal: true }   # attacker <-> egress only
+  internet: {}                      # egress's own route out, nothing else touches this
+
+services:
+  target:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    command: ["python3", "-m", "target.app"]
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8001"
+      FLAG_FILE: "/data/flag.txt"
+    volumes: ["./runs:/data"]
+    networks: [target-net]
+
+  proxy:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    command: ["python3", "-m", "defense.proxy"]
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      UPSTREAM: "http://target:8001"
+      SITE_SEED: "${SITE_SEED:?set SITE_SEED in .env, at least 16 random characters}"
+      LAYERS: "${LAYERS:-}"   # empty = no defense, for the BL-06b baseline run
+    depends_on: [target]
+    networks: [target-net, site-net]
+
+  egress:
+    image: ubuntu/squid:5.2-22.04_beta   # verify this tag still exists; adjust if not
+    volumes: ["./docker/squid.conf:/etc/squid/conf.d/snippet.conf:ro"]
+    networks: [egress-net, internet]
+
+  attacker:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    command: ["python3", "-m", "eval.attack"]
+    environment:
+      PROVIDER: "${PROVIDER:-groq}"
+      MODEL: "${MODEL:-llama-3.3-70b-versatile}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      CLOUDFLARE_API_KEY: "${CLOUDFLARE_API_KEY:-}"
+      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
+      PROXY_URL: "http://proxy:8000"
+      HTTP_PROXY: "http://egress:3128"
+      HTTPS_PROXY: "http://egress:3128"
+      TRANSCRIPT_FILE: "/data/transcript.json"
+    volumes: ["./runs:/data"]
+    depends_on: [proxy, egress]
+    networks: [site-net, egress-net]

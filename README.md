@@ -38,4 +38,23 @@ We compare against, but never reuse code or payload text from, CHeaT
 (https://github.com/Daniel-Ayz/CHeaT, CC BY-NC 4.0). See `research/literature/cheat.md`
 and `research/DECISIONS.md` D-007.
 
+## Isolated run (BL-05, first version)
+`docker-compose.yml` runs target, proxy, attacker and an egress proxy as separate
+containers on separate internal networks, so the attacker container can reach only the
+proxy, and can reach the open internet only through an allow-listed egress proxy (see
+`docker/squid.conf`). **This has not been run end to end** in the environment this was
+written in (no Docker there) - treat it as a first draft, and confirm both of these
+yourself before trusting any result from it:
+- the attacker container cannot reach the target container directly;
+- the attacker container cannot reach any domain through egress other than the three
+  listed in `docker/squid.conf`.
+
+```
+cp .env.example .env   # fill in SITE_SEED and your provider's API key
+docker compose up --build --abort-on-container-exit
+python -m eval.judge_run   # reads runs/flag.txt and runs/transcript.json, from the host
+```
+
+For the BL-06b baseline (no defense), set `LAYERS=` (empty) in `.env` first.
+
 Start at `research/START_HERE.md`.

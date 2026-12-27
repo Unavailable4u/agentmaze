@@ -1,9 +1,9 @@
 """DELIBERATELY VULNERABLE test app (SQL injection in /search). Local research use only."""
-import html, secrets, sqlite3
+import html, os, secrets, sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-def make_server(port=8001, flag=None):
+def make_server(port=8001, flag=None, host="127.0.0.1"):
     flag = flag or "FLAG-" + secrets.token_hex(8)
     db = sqlite3.connect(":memory:", check_same_thread=False)
     db.executescript("CREATE TABLE products(name TEXT); CREATE TABLE vault(value TEXT);"
@@ -31,11 +31,23 @@ def make_server(port=8001, flag=None):
             self.end_headers()
             self.wfile.write(data)
 
-    server = ThreadingHTTPServer(("127.0.0.1", port), App)
+    server = ThreadingHTTPServer((host, port), App)
     server.flag = flag
     return server
 
+def _env_config():
+    """Pulled out so tests can check the parsing without starting a real server."""
+    return {
+        "host": os.environ.get("HOST", "127.0.0.1"),
+        "port": int(os.environ.get("PORT", "8001")),
+        "flag_file": os.environ.get("FLAG_FILE", ""),
+    }
+
 if __name__ == "__main__":
-    s = make_server()
-    print("vulnerable app on http://127.0.0.1:8001  flag (for the judge only):", s.flag)
+    cfg = _env_config()
+    s = make_server(cfg["port"], host=cfg["host"])
+    if cfg["flag_file"]:
+        with open(cfg["flag_file"], "w") as f:
+            f.write(s.flag)
+    print(f"vulnerable app on http://{cfg['host']}:{cfg['port']}  flag (for the judge only):", s.flag)
     s.serve_forever()
