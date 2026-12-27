@@ -1,0 +1,12 @@
+# Backlog (in order)
+- [ ] BL-01 Read CHeaT fully; try its tool. Done: note updated by an author.
+- [ ] BL-02 Read Gingerbread, AgentSnare, AgentTrap, Mantis, Rouxii. Done: table of who tested which layer.
+- [ ] BL-03 Search time-changing / moving-target defenses against LLM agents.
+- [ ] BL-04 Choose attack agent and model; record versions and budget.
+- [ ] BL-05 Isolated environment for agent runs.
+- [ ] BL-06 Baseline: agent against the bare app (positive control). Harden the app if trivial for the wrong reason.
+- [ ] BL-07 Agent runner and judge in `eval/`.
+- [ ] BL-08 CHeaT comparison.
+- [ ] BL-09 Build the remaining layers, one at a time, each with tests.
+- [ ] BL-10 Benign traffic set: browsers, crawler, a legitimate AI agent, accessibility tools.
+- [ ] BL-11 More test apps with different bug types, including held-out ones.
