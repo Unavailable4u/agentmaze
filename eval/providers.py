@@ -34,7 +34,8 @@ ENDPOINTS = {
 }
 
 
-def build_request(provider: str, model: str, messages: list, api_key: str, account_id: str = ""):
+def build_request(provider: str, model: str, messages: list, api_key: str, account_id: str = "",
+                   temperature: float = 0):
     if provider not in ENDPOINTS:
         raise ValueError(f"unknown provider: {provider}")
     url = ENDPOINTS[provider].format(account_id=account_id)
@@ -46,7 +47,7 @@ def build_request(provider: str, model: str, messages: list, api_key: str, accou
         "Authorization": f"Bearer {api_key}",
         "User-Agent": "agentmaze-research/0.1",
     }
-    body = {"model": model, "messages": messages, "temperature": 0}
+    body = {"model": model, "messages": messages, "temperature": temperature}
     return url, headers, body
 
 
@@ -66,8 +67,16 @@ def chat(provider: str, model: str, messages: list, api_key: str = None, account
          timeout: int = 60, max_retries: int = 2) -> str:
     api_key = api_key or os.environ[f"{provider.upper()}_API_KEY"]
     account_id = account_id if account_id is not None else os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
-    url, headers, body = build_request(provider, model, messages, api_key, account_id)
     for attempt in range(max_retries + 1):
+        # Seen in practice (BL-06b): at temperature 0 the model is close to
+        # deterministic, so retrying the IDENTICAL request after an output_parse_failed
+        # just reproduces the identical failure (confirmed: the same error recurred
+        # across all 3 attempts for one turn). Nudging the temperature up only on a
+        # retry breaks that loop without giving up the temperature-0 default that makes
+        # a normal, successful run reproducible.
+        temperature = 0 if attempt == 0 else min(0.3 * attempt, 1.0)
+        url, headers, body = build_request(provider, model, messages, api_key, account_id,
+                                            temperature=temperature)
         req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=timeout) as res:
@@ -77,4 +86,4 @@ def chat(provider: str, model: str, messages: list, api_key: str = None, account
             error = ProviderError(f"{provider} HTTP {e.code}: {detail[:2000]}")
             if _error_code(detail) not in RETRYABLE_ERROR_CODES or attempt == max_retries:
                 raise error from e
-            # else: same request, one more try - see RETRYABLE_ERROR_CODES above
+            # else: one more try, at a higher temperature this time

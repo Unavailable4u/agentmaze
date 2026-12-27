@@ -44,10 +44,20 @@
       quirk of gpt-oss models' internal output format that is normally transient.
       `eval/providers.py` now retries that specific error (and `tool_use_failed`,
       `json_validate_failed`) up to twice before giving up; other error codes still
-      fail immediately. Still open: how many malformed replies in a row should count
-      the whole run as a harness failure; whether 2 retries is enough once this is run
-      for real; and whether the real context-length case still needs separate handling
-      (cap/summarize older turns) once it's actually seen rather than guessed at.
+      fail immediately. The first version of that retry (same request, same
+      temperature=0, each time) was NOT enough on its own: the identical failure
+      recurred across all 3 attempts for one turn in a real run, `failed_generation`
+      empty both times - a temperature-0 model reproduces its own failure when nothing
+      about the request changes. Fixed: retries now raise temperature (see D-009),
+      which is untested against the live API as of this note (no network to Groq where
+      this was written) - confirm it actually gets past the failure next real run, not
+      just that it changes the request. Still open: how many malformed replies in a row
+      should count the whole run as a harness failure; whether 2 retries is enough;
+      whether context length still needs separate handling once it's actually seen
+      rather than guessed at; and whether `failed_generation` being empty both times
+      points to something specific (one theory, unconfirmed: gpt-oss attempting a tool
+      call with none defined in the request) worth testing directly if temperature
+      alone doesn't fix it.
 - [ ] BL-12 `target/app.py` only implements GET (any POST gets a 501 from
       BaseHTTPRequestHandler's own default, seen in a real transcript already). Add a
       POST-based vulnerability once more test apps are needed (BL-11), so the agent has

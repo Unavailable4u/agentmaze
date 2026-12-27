@@ -12,3 +12,11 @@
   `llama-3.3-70b-versatile`, used in early drafts, was shut down by Groq on 2026-08-16.
   Record the exact model string and date actually used for BL-06b and every later run
   here, since providers retire models often enough that "the default" will drift again.
+- D-009 (accepted): the model call runs at temperature 0, for a reproducible run, EXCEPT
+  on a retry after Groq's own output_parse_failed, where temperature is nudged up to
+  stop the retry from reproducing the identical failure (confirmed in practice: at
+  temperature 0 the same error recurred across all 3 attempts for one turn, with
+  `failed_generation` empty both times). This means a run that needed a retry is no
+  longer fully reproducible at temperature 0 for that one turn; log whether a run
+  retried, and at what temperature, whenever reporting results, not just pass/fail.
+

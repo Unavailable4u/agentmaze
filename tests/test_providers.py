@@ -81,6 +81,23 @@ class Providers(unittest.TestCase):
                 providers.chat("groq", "m", [], api_key="k", max_retries=2)
         self.assertEqual(len(attempts), 3)  # first try + 2 retries, then give up
 
+    def test_retry_raises_temperature_to_avoid_repeating_an_identical_failure(self):
+        bad = b'{"error":{"code":"output_parse_failed","message":"parsing failed"}}'
+        good = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+        seen_temperatures = []
+
+        def fake_urlopen(req, timeout=None):
+            seen_temperatures.append(json.loads(req.data)["temperature"])
+            if len(seen_temperatures) < 3:
+                raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(bad))
+            return io.BytesIO(good)
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            providers.chat("groq", "m", [], api_key="k")
+        self.assertEqual(seen_temperatures[0], 0)
+        self.assertGreater(seen_temperatures[1], 0)
+        self.assertGreater(seen_temperatures[2], seen_temperatures[1])
+
     def test_other_400_codes_are_not_retried(self):
         # A persistent problem (bad model name, context too long, ...) should fail on
         # the first attempt, not burn retries and time hiding a real error.
