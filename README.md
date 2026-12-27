@@ -13,7 +13,7 @@ Python 3.10+, no packages needed.
     python -m eval.matrix                     # list the experiment setups
 
     # attack-agent harness, against the bare app, no defense (positive control):
-    PROVIDER=groq MODEL=llama-3.3-70b-versatile GROQ_API_KEY=... python -m eval.run_baseline
+    PROVIDER=groq MODEL=openai/gpt-oss-120b GROQ_API_KEY=... python -m eval.run_baseline
 
 `eval.providers` also supports `gemini` and `cloudflare` (set `GEMINI_API_KEY` or
 `CLOUDFLARE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID`), all free-tier, OpenAI-compatible.

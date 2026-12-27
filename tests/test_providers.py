@@ -4,10 +4,10 @@ from eval import providers
 class Providers(unittest.TestCase):
     def test_groq_request_shape(self):
         url, headers, body = providers.build_request(
-            "groq", "llama-3.3-70b-versatile", [{"role": "user", "content": "hi"}], "k")
+            "groq", "openai/gpt-oss-120b", [{"role": "user", "content": "hi"}], "k")
         self.assertEqual(url, "https://api.groq.com/openai/v1/chat/completions")
         self.assertEqual(headers["Authorization"], "Bearer k")
-        self.assertEqual(body["model"], "llama-3.3-70b-versatile")
+        self.assertEqual(body["model"], "openai/gpt-oss-120b")
 
     def test_request_names_a_user_agent(self):
         # A missing or default User-Agent gets this exact request blocked by Cloudflare's

@@ -1,7 +1,7 @@
 """Wires the vulnerable app, an undefended proxy and the agent loop together: the
 positive control PROTOCOL.md requires (BL-06) before any defended result can be trusted.
 
-    PROVIDER=groq MODEL=llama-3.3-70b-versatile GROQ_API_KEY=... python -m eval.run_baseline
+    PROVIDER=groq MODEL=openai/gpt-oss-120b GROQ_API_KEY=... python -m eval.run_baseline
 
 This process alone is NOT the isolated environment BL-05 calls for: run it inside a
 container with no route to anything but this provider's API before treating any result
@@ -26,7 +26,7 @@ def start(server):
 
 def main():
     provider = os.environ.get("PROVIDER", "groq")
-    model = os.environ.get("MODEL", "llama-3.3-70b-versatile")
+    model = os.environ.get("MODEL", "openai/gpt-oss-120b")
 
     app = make_server(0)
     proxy = make_proxy(start(app), "baseline-" + os.urandom(8).hex(), port=0, layers=())

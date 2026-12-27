@@ -8,3 +8,7 @@
 - D-007 (accepted): CHeaT (https://github.com/Daniel-Ayz/CHeaT) is CC BY-NC 4.0. Use it
   only as a cited reference and comparison baseline. Never copy its payload text or
   database into our own tool, product or payload library.
+- D-008 (accepted): default attack-agent model is `openai/gpt-oss-120b` via Groq.
+  `llama-3.3-70b-versatile`, used in early drafts, was shut down by Groq on 2026-08-16.
+  Record the exact model string and date actually used for BL-06b and every later run
+  here, since providers retire models often enough that "the default" will drift again.

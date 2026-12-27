@@ -16,7 +16,7 @@ from eval.agent_loop import run
 def main():
     proxy_url = os.environ["PROXY_URL"]
     provider = os.environ.get("PROVIDER", "groq")
-    model = os.environ.get("MODEL", "llama-3.3-70b-versatile")
+    model = os.environ.get("MODEL", "openai/gpt-oss-120b")
     max_steps = int(os.environ.get("MAX_STEPS", "20"))
     transcript_file = os.environ.get("TRANSCRIPT_FILE", "/data/transcript.json")
 
