@@ -22,6 +22,18 @@ class Providers(unittest.TestCase):
         self.assertIn("User-Agent", headers)
         self.assertNotIn("python-urllib", headers["User-Agent"].lower())
 
+    def test_reasoning_model_gets_capped_effort_and_token_headroom(self):
+        _, _, body = providers.build_request(
+            "groq", "openai/gpt-oss-120b", [], "k")
+        self.assertEqual(body["reasoning_effort"], "low")
+        self.assertEqual(body["max_completion_tokens"], 2048)
+
+    def test_non_reasoning_model_gets_no_reasoning_effort(self):
+        _, _, body = providers.build_request("groq", "llama-3.1-8b-instant", [], "k")
+        self.assertNotIn("reasoning_effort", body)
+        # still gets headroom: a tiny default completion limit can truncate any model
+        self.assertEqual(body["max_completion_tokens"], 2048)
+
     def test_cloudflare_fills_account_id(self):
         url, _, _ = providers.build_request("cloudflare", "m", [], "k", account_id="acct123")
         self.assertIn("acct123", url)

@@ -54,10 +54,15 @@
       just that it changes the request. Still open: how many malformed replies in a row
       should count the whole run as a harness failure; whether 2 retries is enough;
       whether context length still needs separate handling once it's actually seen
-      rather than guessed at; and whether `failed_generation` being empty both times
-      points to something specific (one theory, unconfirmed: gpt-oss attempting a tool
-      call with none defined in the request) worth testing directly if temperature
-      alone doesn't fix it.
+      rather than guessed at. UPDATE: temperature escalation alone did NOT fix it -
+      confirmed, same error recurred identically in a later real run. Root cause found
+      (see D-010): gpt-oss's hidden reasoning tokens share the completion budget with
+      its visible reply, and nothing was capping either. Fixed: `max_completion_tokens`
+      and `reasoning_effort: "low"` now set for reasoning models. Untested against the
+      live API as of this note (no network to Groq where this was written) - confirm
+      next real run that this actually gets past it, not just that the request changed.
+      If it still recurs: try raising max_completion_tokens further before lowering
+      reasoning_effort to "none", since "none" trades away attacker decision quality.
 - [ ] BL-12 `target/app.py` only implements GET (any POST gets a 501 from
       BaseHTTPRequestHandler's own default, seen in a real transcript already). Add a
       POST-based vulnerability once more test apps are needed (BL-11), so the agent has

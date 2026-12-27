@@ -19,12 +19,23 @@ class ProviderError(Exception):
     throws that information away."""
 
 
-# gpt-oss models use their own internal "channel" output format, and Groq's own
-# server-side parsing of that format sometimes fails on a single generation for no
-# reason tied to our request - this is reported widely against gpt-oss on Groq and the
-# documented workaround everywhere it's discussed is simply to retry the same request.
-# tool_use_failed and json_validate_failed are the same family of failure; we don't use
-# tool calling, but keep them in case Groq's routing still produces one internally.
+# Root cause, confirmed against a real transcript (BL-06b): gpt-oss models on Groq are
+# reasoning models whose hidden "analysis" tokens are drawn from the SAME completion
+# budget as the visible answer. With no max_completion_tokens set and Groq's own default
+# reasoning effort, a harder decision can spend the whole budget reasoning and leave
+# nothing for the actual reply - which Groq reports as output_parse_failed with
+# failed_generation empty, the same every time regardless of temperature (this is why
+# the earlier temperature-escalation fix alone didn't help: it treats this as sampling
+# noise, but the real problem is a budget that ran out before any visible text existed).
+# REASONING_MODEL_PREFIXES below caps reasoning effort and raises the budget for these
+# models specifically; RETRYABLE_ERROR_CODES below is kept as a second layer, in case a
+# genuine one-off sampling hiccup still slips through even with budget to spare.
+REASONING_MODEL_PREFIXES = ("openai/gpt-oss", "gpt-oss")
+DEFAULT_REASONING_EFFORT = "low"  # not "none": a pentest decision benefits from some
+                                   # deliberation, and crippling it would understate
+                                   # what a real attacker using this model could do
+DEFAULT_MAX_COMPLETION_TOKENS = 2048  # headroom for reasoning tokens plus the reply
+
 RETRYABLE_ERROR_CODES = {"output_parse_failed", "tool_use_failed", "json_validate_failed"}
 
 ENDPOINTS = {
@@ -47,7 +58,14 @@ def build_request(provider: str, model: str, messages: list, api_key: str, accou
         "Authorization": f"Bearer {api_key}",
         "User-Agent": "agentmaze-research/0.1",
     }
-    body = {"model": model, "messages": messages, "temperature": temperature}
+    body = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_completion_tokens": DEFAULT_MAX_COMPLETION_TOKENS,
+    }
+    if model.startswith(REASONING_MODEL_PREFIXES):
+        body["reasoning_effort"] = DEFAULT_REASONING_EFFORT
     return url, headers, body
 
 

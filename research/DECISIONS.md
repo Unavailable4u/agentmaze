@@ -19,4 +19,18 @@
   `failed_generation` empty both times). This means a run that needed a retry is no
   longer fully reproducible at temperature 0 for that one turn; log whether a run
   retried, and at what temperature, whenever reporting results, not just pass/fail.
+  NOTE: D-010 found the actual root cause of that same recurring failure; temperature
+  escalation alone did not fix it (confirmed: it recurred again, identically, after
+  this decision shipped) and is kept only as a second-layer safety net, not the fix.
+- D-010 (accepted): `openai/gpt-oss-120b` is a reasoning model whose hidden reasoning
+  tokens are drawn from the same completion-token budget as its visible reply; with no
+  cap, a harder decision can spend the whole budget reasoning and leave nothing to
+  reply with. `providers.build_request` now sets `max_completion_tokens` for every
+  request and `reasoning_effort: "low"` for models matching
+  `REASONING_MODEL_PREFIXES`. "low" rather than "none": this is a judgment call,
+  trading some reliability (more budget still spent reasoning) for not crippling the
+  attacker's actual decision quality, which matters for what BL-06b's pass rate means.
+  Record `reasoning_effort` and `max_completion_tokens` alongside the model string
+  whenever reporting results, same as D-008 and D-009 - another provider-side knob that
+  silently affects what "the model" means for a run's results.
 
