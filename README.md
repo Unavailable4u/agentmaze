@@ -51,6 +51,9 @@ yourself before trusting any result from it:
 
 ```
 cp .env.example .env   # fill in SITE_SEED and your provider's API key
+export UID; export GID=$(id -g)   # once per shell session - see docker-compose.yml's
+                                   # comment on target: without this, containers write
+                                   # to ./runs as root and lock your own user out of it
 docker compose up --build --abort-on-container-exit
 python -m eval.judge_run   # reads runs/flag.txt and runs/transcript.json, from the host
 ```

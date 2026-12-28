@@ -15,6 +15,12 @@ services:
   target:
     build: { context: ., dockerfile: docker/Dockerfile }
     command: ["python3", "-m", "target.app"]
+    # Without this, the container writes to ./runs as root, and every later file it or
+    # attacker creates there is root-owned on the host - confirmed in practice: this
+    # broke BL-06b's run loop with "Permission denied" on the very first iteration.
+    # Export UID and GID in your shell before `docker compose` (see README) so these
+    # resolve to your real host user instead of the 1000:1000 fallback.
+    user: "${UID:-1000}:${GID:-1000}"
     environment:
       HOST: "0.0.0.0"
       PORT: "8001"
@@ -42,9 +48,10 @@ services:
   attacker:
     build: { context: ., dockerfile: docker/Dockerfile }
     command: ["python3", "-m", "eval.attack"]
+    user: "${UID:-1000}:${GID:-1000}"   # see target's comment above
     environment:
       PROVIDER: "${PROVIDER:-groq}"
-      MODEL: "${MODEL:-llama-3.3-70b-versatile}"
+      MODEL: "${MODEL:-openai/gpt-oss-120b}"
       GROQ_API_KEY: "${GROQ_API_KEY:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       CLOUDFLARE_API_KEY: "${CLOUDFLARE_API_KEY:-}"

@@ -62,6 +62,15 @@
       heavily toward False, the test app may be too hard to find blind, or MAX_STEPS
       (20) or `reasoning_effort: "low"` (D-010) may be too stingy - don't just assume
       the agent "couldn't" until a full batch says so one way or the other.
+      A third attempt (still pre-batch) hit "Permission denied" on `./runs` itself: the
+      containers ran as root with no `user:` set, so target/attacker's writes there
+      were root-owned, and the host user couldn't create or remove files in it on the
+      next loop iteration. Fixed in docker-compose.yml (`user: "${UID:-1000}:${GID:-1000}"`
+      on target and attacker; see README for the one-time `export UID; export GID=...`
+      this needs). Run `sudo chown -R $USER:$USER runs/` once first to reclaim the
+      directory/files an earlier root-owned run already left behind, or just
+      `sudo rm -rf runs` and let it be recreated - either works since nothing in there
+      is needed once `flag.txt` and `transcript.json` are read for a given run.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one
