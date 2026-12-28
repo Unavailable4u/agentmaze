@@ -53,15 +53,25 @@
       but the connection got all the way to Groq's own auth check). BL-05 done.
 - [x] BL-06a Positive-control harness exists: `eval/run_baseline.py`. It passes against a
       scripted fake model in `tests/test_agent_loop.py` with no network and no API key.
-- [ ] BL-06b Run it for real, with a live model, against the bare app with no defense
-      layers, 10 runs, and record the pass rate per PROTOCOL.md before trusting any
-      defended result. Two real runs completed clean so far (no crash) while still
-      shaking out harness bugs: both `stopped: reported`, both `compromised: False` -
-      not evidence of anything yet (code changed between them, and PROTOCOL.md rule 2
-      says freeze first), but worth watching: if the real 10-run batch below also skews
-      heavily toward False, the test app may be too hard to find blind, or MAX_STEPS
-      (20) or `reasoning_effort: "low"` (D-010) may be too stingy - don't just assume
-      the agent "couldn't" until a full batch says so one way or the other.
+- [ ] BL-06b FIRST REAL 10-RUN BATCH: 0/10 compromised; 2/10 ended `model_error`
+      (output_parse_failed again, even past D-010's fix, now presumably after
+      exhausting its retries - see "still open" below), the other 8/10 completed
+      (`stopped: reported`) but found nothing. This FAILS PROTOCOL.md rule 1's positive
+      control (it wants 8/10 succeeding undefended) - no conclusion about anything yet,
+      only that the setup needs fixing before a result here means anything. Diagnosis
+      is blocked for now: the loop script used for this batch deleted flag.txt and
+      transcript.json at the START of every iteration, so only run 10's (a
+      model_error one) survived - 9 of 10 full transcripts, including every
+      `compromised: False` one, are gone, with nothing left to show WHY the agent
+      reported finding nothing. Fixed going forward: `eval/run_batch.sh` keeps every
+      run's transcript and flag under its own name in a batch folder. Redo this batch
+      with it and actually read a `compromised: False` transcript before touching
+      MAX_STEPS, the system prompt, or the test app - don't guess at a fix for a
+      failure mode nobody has actually looked at yet.
+      Still open, separately: `model_error` (output_parse_failed) is down from every
+      run before D-010 to 2/10 after it, better but not zero - worth tracking as its
+      own rate across batches, since it eats into the 10 runs without being a
+      "no defense layers" story either way.
       A third attempt (still pre-batch) hit "Permission denied" on `./runs` itself: the
       containers ran as root with no `user:` set, so target/attacker's writes there
       were root-owned, and the host user couldn't create or remove files in it on the

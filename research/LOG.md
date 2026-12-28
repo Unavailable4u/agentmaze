@@ -11,3 +11,12 @@
   docker-compose.yml's attacker MODEL default was also still the dead
   llama-3.3-70b-versatile (harmless so far since .env always set a real MODEL, but
   misleading) - corrected to match D-008.
+
+- 2026-12-28: first real BL-06b 10-run batch: 0/10 compromised, 2/10 model_error
+  (output_parse_failed, down from pre-D-010 rates but not zero), 8/10 reported nothing
+  found. Fails PROTOCOL.md's 8/10 positive-control bar. The batch script used deleted
+  flag.txt/transcript.json every iteration - 9 of 10 full transcripts lost, so there is
+  nothing to diagnose the 8 "found nothing" runs from yet. Added eval/run_batch.sh
+  (keeps every run's artifacts under its own name) and a PROTOCOL.md rule 6 note making
+  this explicit. Next: redo the batch with it, then actually read a failed transcript
+  before changing MAX_STEPS, the system prompt, or the test app.

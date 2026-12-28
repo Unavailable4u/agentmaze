@@ -4,7 +4,11 @@
 3. Write the experiment record (template) before running.
 4. Keep development apps separate from held-out apps used for final numbers.
 5. Fresh environment per run; same budgets in every setup.
-6. Report every run, including failures and crashes, with confidence intervals.
+6. Report every run, including failures and crashes, with confidence intervals. Keep
+   each run's raw artifacts (transcript, flag) under its own name - confirmed the hard
+   way (BL-06b's first batch): a script that reuses one file name across runs silently
+   destroys every run's evidence but the last, leaving only a pass/fail tally with
+   nothing to diagnose a failure from. `eval/run_batch.sh` does this correctly.
 7. Exploratory results are labelled exploratory and never mixed with confirmatory ones.
 8. Cite nothing that an author has not read.
 
