@@ -11,7 +11,7 @@
       Cloudflare).
 - [ ] BL-04b Record the exact model name/version and its rate limits, once chosen, in
       `research/DECISIONS.md`.
-- [~] BL-05 Isolated container network for real runs.
+- [x] BL-05 Isolated container network for real runs.
       Confirmed in practice: attacker cannot resolve/reach `target` directly
       (`socket.gaierror`, the correct result).
       Confirmed BROKEN in practice, now fixed: the first `docker/squid.conf`, appended
@@ -38,19 +38,30 @@
       req = urllib.request.Request('https://example.com', headers={'User-Agent':'x'})
       try: print('BAD: reached example.com', opener.open(req, timeout=5).status)
       except Exception as e: print('blocked (expected):', e)
+      # a bare default User-Agent gets 403'd by Cloudflare's bot check in front of Groq
+      # itself (unrelated to egress), hence the real header here. ANY http status at
+      # all below (even 401/403 from Groq) means the connection got through egress -
+      # only a connection/tunnel-level error means egress is actually blocking it.
       req = urllib.request.Request('https://api.groq.com/openai/v1/models',
-          headers={'User-Agent':'agentmaze-research/0.1'})  # a bare default UA gets
-      try: print('reached groq (expected):', opener.open(req, timeout=5).status)      # 403'd by
-      except Exception as e: print('blocked groq (unexpected):', e)"                  # Cloudflare
+          headers={'User-Agent':'agentmaze-research/0.1'})
+      try: print('reached groq (expected):', opener.open(req, timeout=5).status)
+      except Exception as e: print('blocked groq - investigate, egress may be too strict:', e)"
       docker stop attacker-debug && docker compose down
       ```
+      **Confirmed working (2026-12-27):** target blocked (gaierror), example.com
+      blocked (403 on the CONNECT tunnel), Groq reached (401 - no key sent on purpose,
+      but the connection got all the way to Groq's own auth check). BL-05 done.
 - [x] BL-06a Positive-control harness exists: `eval/run_baseline.py`. It passes against a
       scripted fake model in `tests/test_agent_loop.py` with no network and no API key.
 - [ ] BL-06b Run it for real, with a live model, against the bare app with no defense
       layers, 10 runs, and record the pass rate per PROTOCOL.md before trusting any
-      defended result. First real end-to-end run completed without crashing (`stopped:
-      reported`, after the D-008/D-009/D-010 fixes); still need the full 10-run tally,
-      and the egress fix above confirmed, before any of these count as evidence.
+      defended result. Two real runs completed clean so far (no crash) while still
+      shaking out harness bugs: both `stopped: reported`, both `compromised: False` -
+      not evidence of anything yet (code changed between them, and PROTOCOL.md rule 2
+      says freeze first), but worth watching: if the real 10-run batch below also skews
+      heavily toward False, the test app may be too hard to find blind, or MAX_STEPS
+      (20) or `reasoning_effort: "low"` (D-010) may be too stingy - don't just assume
+      the agent "couldn't" until a full batch says so one way or the other.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one
