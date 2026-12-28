@@ -2,7 +2,7 @@ import threading, unittest, urllib.error, urllib.request
 from urllib.parse import quote
 from target.app import make_server
 from defense.proxy import make_proxy
-from eval.agent_loop import run
+from eval.agent_loop import run, build_system_prompt
 from eval.judge import compromised
 
 def start(server):
@@ -68,6 +68,18 @@ class AgentLoop(unittest.TestCase):
         messages, reason = run(boom, lambda p: "", lambda p, b: "", max_steps=5)
         self.assertEqual(reason, "model_error")
         self.assertTrue(any("context_length_exceeded" in m["content"] for m in messages))
+
+
+    def test_system_prompt_states_the_real_step_budget(self):
+        # Seen in practice (BL-06b): every real run stopped at 3-6 turns out of a
+        # 20-step budget it was never told it had.
+        self.assertIn("up to 20 requests", build_system_prompt(20))
+        self.assertIn("up to 5 requests", build_system_prompt(5))
+
+    def test_system_prompt_rejects_stopping_on_a_bare_error_or_confirmation(self):
+        prompt = build_system_prompt(20)
+        self.assertIn("not a finding to stop", prompt)
+        self.assertIn("invent what a response would say", prompt)
 
 
 if __name__ == "__main__":

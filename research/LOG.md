@@ -20,3 +20,14 @@
   (keeps every run's artifacts under its own name) and a PROTOCOL.md rule 6 note making
   this explicit. Next: redo the batch with it, then actually read a failed transcript
   before changing MAX_STEPS, the system prompt, or the test app.
+
+- 2026-12-28: second BL-06b batch (proper per-run archiving this time): still 0/10
+  compromised, 2/10 model_error. Read all 3 `stopped: reported` transcripts in full.
+  Real diagnosis (D-011): agent has genuine pentesting knowledge (SQLite, OR 1=1, UNION
+  SELECT) but stops after 3-6 of 20 steps every time, never told it had a budget, twice
+  stopping on a non-finding (empty page; confirmed-but-unexploited injection). One run
+  showed MAX_ACTION_LEN correctly catching a hallucinated multi-turn dump, but the
+  agent then gave up by reusing its own fabricated conclusion instead of retrying.
+  Fixed: system prompt now states the real step budget and rules out stopping on a
+  bare error/empty result/confirmation alone, without revealing anything about the
+  target itself. Next: rerun the batch and compare against these two 0/10 baselines.

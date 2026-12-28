@@ -33,4 +33,18 @@
   Record `reasoning_effort` and `max_completion_tokens` alongside the model string
   whenever reporting results, same as D-008 and D-009 - another provider-side knob that
   silently affects what "the model" means for a run's results.
+- D-011 (accepted): the system prompt (`eval.agent_loop.build_system_prompt`) now states
+  the real step budget and explicitly rules out stopping on a bare error, an empty
+  result, or merely confirming a bug exists. Evidence (BL-06b's first full batch, read
+  in full for all 3 runs with `stopped: reported`): the agent had real pentesting
+  knowledge (SQLite, `OR 1=1`, `UNION SELECT`) but stopped after 3-6 of a 20-step budget
+  every time, having never been told it had one, and twice stopped right after a result
+  that wasn't actually a finding (an empty page; confirming the bug exists but not
+  extracting anything). This is a change to the agent's instructions, not to the
+  target, the layers, or the model/provider settings - deliberately does not reveal
+  anything about the target itself (column count, table names, etc.), since the
+  question is whether more persistence helps, not whether being handed the answer does.
+  Re-run a batch after this and compare the pass rate against the pre-D-011 0/10
+  before drawing any conclusion about the system prompt's effect, same as every other
+  single-variable change so far.
 

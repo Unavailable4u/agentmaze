@@ -81,6 +81,20 @@
       directory/files an earlier root-owned run already left behind, or just
       `sudo rm -rf runs` and let it be recreated - either works since nothing in there
       is needed once `flag.txt` and `transcript.json` are read for a given run.
+      SECOND real 10-run batch (with proper archiving this time): still 0/10
+      compromised, 2/10 `model_error`. All 3 `stopped: reported` transcripts read in
+      full (not just tails). Real diagnosis, not a harness bug this time - see D-011:
+      the agent has real pentesting knowledge but stops after 3-6 of its 20-step budget
+      every time, having never been told it has one, and twice stopped on a result that
+      wasn't a finding (an empty page; confirming `' OR 1=1 --` works but not
+      extracting anything before reporting). One run also independently confirmed
+      MAX_ACTION_LEN's fix is working correctly on a genuine hallucinated multi-turn
+      dump, but then the agent gave up by reusing its own fabricated conclusion rather
+      than retrying - D-011's "never invent what a response would say" targets this
+      directly. Fixed: `build_system_prompt` now states the step budget and rules out
+      stopping on a bare error/empty result/confirmation alone. NEXT: redo the batch
+      with `eval/run_batch.sh` again and compare the pass rate against these two 0/10
+      batches before drawing any conclusion about whether D-011 actually helped.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one
