@@ -101,6 +101,16 @@
       iterative testing had already used all 100 before this batch started. Still
       genuinely unknown whether D-011 helped: only one real turn of data came through
       before the quota wall hit. See D-012 for the capacity problem this exposes.
+      Switched to Gemini (D-012's short-term option) - hit two more dead ends before a
+      usable batch, both real and both now fixed: (1) a one-off local `.env` mistake
+      (`MODEL=MODEL=gemini-2.5-flash`, not a repo bug) gave Gemini's native-API-shaped
+      "unexpected model name format" error; (2) after fixing that, a FOURTH batch still
+      failed all 10/10, this time "contents is not specified" on message 2 of every
+      run - a real cross-provider bug, not config: the very first call sends only a
+      system message, which Gemini's compat layer rejects (Groq tolerates it, so this
+      was invisible until switching). Fixed: see D-013 (always send a kickoff user
+      turn). STILL have not completed one full batch on Gemini - redo it now that D-013
+      is in.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one

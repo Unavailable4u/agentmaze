@@ -40,3 +40,11 @@
   actually be completed, separate from whether the agent itself is tuned correctly.
   Short-term: switch to Gemini (PROVIDER=gemini, MODEL=gemini-2.5-flash) to keep
   testing D-011 today; not yet verified live.
+
+- 2026-12-28: fourth batch on Gemini (after fixing the .env MODEL=MODEL= typo) still
+  failed 10/10, all model_error at message 2: "contents is not specified". Root cause:
+  the first call sends only a system message; Gemini's compat layer appears to extract
+  "system" into its own field, leaving contents empty with nothing else present. Groq
+  tolerates this, so it was invisible until the provider switch. Fixed: agent_loop.run
+  now always sends a kickoff user message ("Begin.") after the system prompt - harmless
+  on Groq, required on Gemini. Still no completed real batch on Gemini yet; redo next.

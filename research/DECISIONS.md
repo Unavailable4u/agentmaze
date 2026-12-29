@@ -59,5 +59,15 @@
   for a higher tier on one provider; (c) spread the matrix across many days on the free
   tier; (d) cut the matrix size. Whatever is chosen, record it here, and record
   provider+model+any rate-limit-driven retries for every run, same as D-008/D-009/D-010.
+- D-013 (accepted): the agent loop's first model call now always includes a kickoff
+  user message ("Begin.") after the system prompt, never system-only. Confirmed in
+  practice: Gemini's OpenAI-compat endpoint rejects a system-only message list with
+  "contents is not specified" (likely extracting "system" into its own field the way
+  Gemini's native API does, leaving "contents" empty if nothing else is present); Groq
+  tolerates a system-only list fine, which is exactly why this was invisible until
+  switching providers. Applied unconditionally rather than special-cased per provider -
+  harmless on Groq, required on Gemini, and a provider-specific branch here would just
+  be one more untested path. See D-012: this is the kind of cross-provider gap the
+  capacity decision will keep surfacing until it's settled.
 
 

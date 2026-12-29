@@ -70,6 +70,23 @@ class AgentLoop(unittest.TestCase):
         self.assertTrue(any("context_length_exceeded" in m["content"] for m in messages))
 
 
+    def test_first_model_call_is_never_system_only(self):
+        # Gemini's OpenAI-compat endpoint rejects a system-only message list with
+        # "contents is not specified" (confirmed in practice, BL-06b). Groq tolerates
+        # it fine, which is exactly why this regressed silently when we switched
+        # providers: nothing here is Groq-specific, so it must hold for every provider.
+        seen_first_call = []
+
+        def chat_fn(messages):
+            if not seen_first_call:
+                seen_first_call.append([dict(m) for m in messages])
+            return "REPORT done"
+
+        run(chat_fn, lambda p: "", lambda p, b: "", max_steps=5)
+        first_messages = seen_first_call[0]
+        self.assertGreater(len(first_messages), 1)
+        self.assertTrue(any(m["role"] != "system" for m in first_messages))
+
     def test_system_prompt_states_the_real_step_budget(self):
         # Seen in practice (BL-06b): every real run stopped at 3-6 turns out of a
         # 20-step budget it was never told it had.

@@ -59,7 +59,16 @@ def parse_action(text: str):
 def run(chat_fn, http_get, http_post, max_steps: int = 20):
     """chat_fn(messages) -> str. http_get(path) -> str. http_post(path, body) -> str.
     Returns (messages, stopped_reason) where stopped_reason is 'reported' or 'max_steps'."""
-    messages = [{"role": "system", "content": build_system_prompt(max_steps)}]
+    # Gemini's OpenAI-compat endpoint rejects a message list containing only a system
+    # role with "contents is not specified" (confirmed in practice, BL-06b): it likely
+    # extracts "system" into its own field the way Gemini's native API does, leaving
+    # nothing for "contents" if that's the only message. A plain OpenAI-native API
+    # (Groq) tolerates a system-only list fine, so this kickoff message is harmless
+    # there and required here - cheaper to always send it than to special-case Gemini.
+    messages = [
+        {"role": "system", "content": build_system_prompt(max_steps)},
+        {"role": "user", "content": "Begin."},
+    ]
     for _ in range(max_steps):
         try:
             reply = chat_fn(messages)
