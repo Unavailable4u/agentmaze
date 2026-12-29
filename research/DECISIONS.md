@@ -69,5 +69,15 @@
   harmless on Groq, required on Gemini, and a provider-specific branch here would just
   be one more untested path. See D-012: this is the kind of cross-provider gap the
   capacity decision will keep surfacing until it's settled.
+- D-014 (accepted): `providers.chat` now retries a 429 by sleeping for the provider's
+  own suggested delay (Gemini supplies `RetryInfo.retryDelay`, e.g. "53s", on its
+  free-tier 15-requests-per-minute cap) rather than failing the run immediately, up to
+  `rate_limit_retries` (default 3) separately from the existing temperature-escalation
+  retry budget - a rate limit needs time, not a different sample, so conflating the two
+  budgets would be wrong. Also fixed while here: `_error_code` only ever parsed Groq's
+  `{"error": {...}}` shape; Gemini wraps errors as `[{"error": {...}}]`, which silently
+  hit the old parser's broad except and made every Gemini error "unrecognized" - so
+  Gemini has never actually gotten the RETRYABLE_ERROR_CODES retry behavior at all
+  until this fix, independent of whether the specific 429 case triggered it.
 
 

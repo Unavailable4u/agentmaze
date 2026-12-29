@@ -125,5 +125,73 @@ class Providers(unittest.TestCase):
                 providers.chat("groq", "m", [], api_key="k")
         self.assertEqual(len(attempts), 1)
 
+    def test_gemini_array_wrapped_errors_are_still_recognized(self):
+        # Confirmed latent bug: Gemini wraps errors as [{"error": {...}}], which the
+        # old parser's broad except silently turned into "unrecognized" - meaning a
+        # genuinely retryable code from Gemini was never actually retried.
+        bad = b'[{"error":{"code":"output_parse_failed","message":"parsing failed"}}]'
+        good = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+        attempts = []
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            if len(attempts) < 2:
+                raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(bad))
+            return io.BytesIO(good)
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            result = providers.chat("gemini", "m", [], api_key="k")
+        self.assertEqual(result, "ok")
+        self.assertEqual(len(attempts), 2)
+
+    def test_rate_limit_sleeps_for_the_providers_own_suggested_delay_then_retries(self):
+        # Exact shape seen in practice: Gemini's free-tier 15-requests-per-minute cap,
+        # with a structured RetryInfo.retryDelay telling us how long to wait.
+        bad = json.dumps([{"error": {
+            "code": 429, "status": "RESOURCE_EXHAUSTED", "message": "quota exceeded",
+            "details": [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "53s"}],
+        }}]).encode()
+        good = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+        attempts = []
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            if len(attempts) < 2:
+                raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(bad))
+            return io.BytesIO(good)
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen), \
+             patch("eval.providers.time.sleep") as mock_sleep:
+            result = providers.chat("gemini", "m", [], api_key="k")
+        self.assertEqual(result, "ok")
+        self.assertEqual(len(attempts), 2)
+        mock_sleep.assert_called_once_with(53.0)
+
+    def test_rate_limit_without_retry_info_falls_back_to_a_default_wait(self):
+        bad = b'[{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"quota exceeded"}}]'
+
+        def fake_urlopen(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(bad))
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen), \
+             patch("eval.providers.time.sleep") as mock_sleep:
+            with self.assertRaises(providers.ProviderError):
+                providers.chat("gemini", "m", [], api_key="k", rate_limit_retries=1)
+        mock_sleep.assert_called_once_with(5.0)
+
+    def test_rate_limit_gives_up_after_its_own_retry_budget(self):
+        bad = b'[{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"quota exceeded"}}]'
+        attempts = []
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(bad))
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen), \
+             patch("eval.providers.time.sleep"):
+            with self.assertRaises(providers.ProviderError):
+                providers.chat("gemini", "m", [], api_key="k", rate_limit_retries=3)
+        self.assertEqual(len(attempts), 4)  # first try + 3 retries, then give up
+
 if __name__ == "__main__":
     unittest.main()

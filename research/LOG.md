@@ -48,3 +48,16 @@
   tolerates this, so it was invisible until the provider switch. Fixed: agent_loop.run
   now always sends a kickoff user message ("Begin.") after the system prompt - harmless
   on Groq, required on Gemini. Still no completed real batch on Gemini yet; redo next.
+
+- 2026-12-28: fifth batch (after D-013's kickoff fix) showed message counts jump from
+  2-12 to 29-42 - persistence prompt + kickoff fix clearly changed agent behavior for
+  the better. But 8/10 model_error, almost all Gemini's 15-requests-per-minute free
+  tier cap (not the 100/day Groq cap from earlier - a different limit). Fixed:
+  providers.chat now sleeps for the provider's own suggested retryDelay on a 429 and
+  retries, separately from the temperature-escalation retry budget. Also fixed in the
+  same pass: _error_code never correctly parsed Gemini's array-wrapped error shape, so
+  Gemini never got the retry behavior for any error code, not just 429s. One run did
+  complete (stopped: reported, 39 messages): spent most of its budget guessing generic
+  API paths that don't exist before trying the homepage, then gave up after only
+  benign (non-SQLi) queries against the real endpoint. One data point - noted, not
+  acted on. Redo the batch with D-014 before drawing any strategy conclusion.

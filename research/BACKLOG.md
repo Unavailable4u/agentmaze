@@ -111,6 +111,20 @@
       was invisible until switching). Fixed: see D-013 (always send a kickoff user
       turn). STILL have not completed one full batch on Gemini - redo it now that D-013
       is in.
+      FIFTH batch, after D-013: message counts jumped from 2-12 to 29-42 - the
+      persistence prompt and kickoff fix are clearly both doing something. But 8/10
+      hit `model_error`, almost all a NEW cause: Gemini's free tier caps at 15
+      requests/MINUTE (separate from Groq's 100/day cap we hit earlier), and longer,
+      more-persistent runs make many more calls, hitting it constantly. Fixed: see
+      D-014 (sleep-and-retry using the provider's own suggested delay). Separately: the
+      one run that did complete (`stopped: reported`, 39 messages) is a real, if
+      single, data point on agent STRATEGY, not harness bugs - it spent ~14 of its 20
+      requests guessing generic API/admin paths that don't exist (`/api/users`,
+      `/graphql`, `/admin`, ...) before trying the homepage, then tried the real
+      `/search` endpoint with only two benign, non-SQL-metacharacter queries ("test",
+      "*") and reported nothing. This is one run - do NOT change the prompt or
+      anything else based on it alone; redo the batch with D-014 in and read several
+      completed runs before drawing any conclusion about exploration strategy.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one

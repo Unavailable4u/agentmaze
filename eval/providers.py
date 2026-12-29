@@ -7,6 +7,8 @@ network call, pointed only at whichever provider is configured.
 """
 import json
 import os
+import re
+import time
 import urllib.error
 import urllib.request
 
@@ -74,25 +76,54 @@ def parse_response(raw: dict) -> str:
     return raw["choices"][0]["message"]["content"]
 
 
-def _error_code(detail: str):
+def _error_payload(detail: str) -> dict:
+    """The provider's error object, handling both the plain {"error": {...}} shape
+    (Groq) and Gemini's [{"error": {...}}] array-wrapped shape. Confirmed in practice:
+    without unwrapping the list, the old parser's own broad except silently treated
+    every Gemini error as unrecognized, so Gemini never actually got the retry
+    (RETRYABLE_ERROR_CODES) behavior even when a matching code came back."""
     try:
-        return json.loads(detail).get("error", {}).get("code")
-    except (ValueError, AttributeError):
-        return None
+        data = json.loads(detail)
+    except ValueError:
+        return {}
+    if isinstance(data, list):
+        data = data[0] if data else {}
+    error = data.get("error") if isinstance(data, dict) else None
+    return error if isinstance(error, dict) else {}
+
+
+def _error_code(detail: str):
+    return _error_payload(detail).get("code")
+
+
+def _retry_delay_seconds(detail: str, default: float = 5.0, cap: float = 65.0) -> float:
+    """A 429 needs TIME, not a different sampling temperature. Some providers say
+    exactly how long (seen in practice: Gemini's RetryInfo.retryDelay, e.g. "53s"
+    after hitting its free tier's 15-requests-per-minute cap) - use that when given,
+    else a short default. Capped so a provider can never make one call hang a long time."""
+    for d in _error_payload(detail).get("details", []):
+        if isinstance(d, dict) and "retryDelay" in d:
+            m = re.match(r"^([\d.]+)s$", str(d["retryDelay"]))
+            if m:
+                return min(float(m.group(1)), cap)
+    return default
 
 
 def chat(provider: str, model: str, messages: list, api_key: str = None, account_id: str = None,
-         timeout: int = 60, max_retries: int = 2) -> str:
+         timeout: int = 60, max_retries: int = 2, rate_limit_retries: int = 3) -> str:
     api_key = api_key or os.environ[f"{provider.upper()}_API_KEY"]
     account_id = account_id if account_id is not None else os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
-    for attempt in range(max_retries + 1):
+    retries_used = 0
+    rate_limit_waits = 0
+    while True:
         # Seen in practice (BL-06b): at temperature 0 the model is close to
         # deterministic, so retrying the IDENTICAL request after an output_parse_failed
         # just reproduces the identical failure (confirmed: the same error recurred
         # across all 3 attempts for one turn). Nudging the temperature up only on a
         # retry breaks that loop without giving up the temperature-0 default that makes
-        # a normal, successful run reproducible.
-        temperature = 0 if attempt == 0 else min(0.3 * attempt, 1.0)
+        # a normal, successful run reproducible. A 429 is handled separately below -
+        # it needs a wait, not a different temperature.
+        temperature = 0 if retries_used == 0 else min(0.3 * retries_used, 1.0)
         url, headers, body = build_request(provider, model, messages, api_key, account_id,
                                             temperature=temperature)
         req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
@@ -102,6 +133,11 @@ def chat(provider: str, model: str, messages: list, api_key: str = None, account
         except urllib.error.HTTPError as e:
             detail = e.read().decode(errors="replace")
             error = ProviderError(f"{provider} HTTP {e.code}: {detail[:2000]}")
-            if _error_code(detail) not in RETRYABLE_ERROR_CODES or attempt == max_retries:
-                raise error from e
-            # else: one more try, at a higher temperature this time
+            if e.code == 429 and rate_limit_waits < rate_limit_retries:
+                rate_limit_waits += 1
+                time.sleep(_retry_delay_seconds(detail))
+                continue
+            if _error_code(detail) in RETRYABLE_ERROR_CODES and retries_used < max_retries:
+                retries_used += 1
+                continue
+            raise error from e
