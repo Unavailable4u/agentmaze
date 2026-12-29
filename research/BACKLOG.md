@@ -95,6 +95,12 @@
       stopping on a bare error/empty result/confirmation alone. NEXT: redo the batch
       with `eval/run_batch.sh` again and compare the pass rate against these two 0/10
       batches before drawing any conclusion about whether D-011 actually helped.
+      THIRD batch, run right after D-011: all 10 runs ended `model_error`, most after
+      only 2 messages (the very first model call). NOT a new bug: the real error was
+      Groq's `rate_limit_exceeded` - free tier is 100 requests/day, and today's
+      iterative testing had already used all 100 before this batch started. Still
+      genuinely unknown whether D-011 helped: only one real turn of data came through
+      before the quota wall hit. See D-012 for the capacity problem this exposes.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one

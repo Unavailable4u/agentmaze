@@ -47,4 +47,17 @@
   Re-run a batch after this and compare the pass rate against the pre-D-011 0/10
   before drawing any conclusion about the system prompt's effect, same as every other
   single-variable change so far.
+- D-012 (open): Groq's free tier is 100 requests/day - confirmed in practice: today's
+  iterative testing alone used all 100, and a single 10-run batch can cost well over
+  that on its own (each real run makes several model calls, more with retries). The
+  full planned matrix (research/PROTOCOL.md: ~600 runs for BL-06b alone, before CHeaT
+  comparison or any layer) cannot run on Groq's free tier in any reasonable number of
+  days. Options, not yet decided between: (a) spread runs across multiple free
+  providers (Gemini's free tier allows meaningfully more requests/day than Groq's on at
+  least some models, e.g. Gemini 2.5 Flash; `eval/providers.py` already supports it via
+  `PROVIDER=gemini`) and treat provider as a recorded variable, not just model; (b) pay
+  for a higher tier on one provider; (c) spread the matrix across many days on the free
+  tier; (d) cut the matrix size. Whatever is chosen, record it here, and record
+  provider+model+any rate-limit-driven retries for every run, same as D-008/D-009/D-010.
+
 

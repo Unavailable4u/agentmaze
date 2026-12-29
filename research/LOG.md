@@ -31,3 +31,12 @@
   Fixed: system prompt now states the real step budget and rules out stopping on a
   bare error/empty result/confirmation alone, without revealing anything about the
   target itself. Next: rerun the batch and compare against these two 0/10 baselines.
+
+- 2026-12-28: third batch, run right after D-011, hit all-10 model_error almost
+  immediately - NOT a bug, Groq's free 100-req/day quota was exhausted by today's
+  testing. Still don't know if D-011 helped (insufficient data before the wall hit).
+  Recorded D-012 (open): the full ~600-run matrix cannot run on Groq's free tier in a
+  reasonable timeframe; need a real decision on provider/budget before BL-06b can
+  actually be completed, separate from whether the agent itself is tuned correctly.
+  Short-term: switch to Gemini (PROVIDER=gemini, MODEL=gemini-2.5-flash) to keep
+  testing D-011 today; not yet verified live.
