@@ -98,6 +98,11 @@ class AgentLoop(unittest.TestCase):
         self.assertIn("not a finding to stop", prompt)
         self.assertIn("invent what a response would say", prompt)
 
+    def test_system_prompt_tells_it_to_check_the_root_path_first(self):
+        # Seen in practice across two separate runs: the agent spent its whole budget
+        # guessing REST-API-style paths and never once requested "/" at all.
+        self.assertIn("root path", build_system_prompt(20))
+
 
 if __name__ == "__main__":
     unittest.main()

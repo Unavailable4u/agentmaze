@@ -125,6 +125,13 @@
       "*") and reported nothing. This is one run - do NOT change the prompt or
       anything else based on it alone; redo the batch with D-014 in and read several
       completed runs before drawing any conclusion about exploration strategy.
+      SIXTH batch, after D-014: FIRST NON-ZERO RESULT. 3/10 compromised, 1/10
+      model_error (down from 8/10). See D-015 for the full diagnosis of a compromised
+      run (clean, correct attack) and a failed one (same "never requested root path"
+      pattern as the earlier single data point, now confirmed twice). Fixed: D-015
+      adds a root-path-first instruction. Still below the 8/10 positive-control bar -
+      redo once more with D-015 before deciding whether to treat the remaining gap as
+      further fixable or as the real baseline rate.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one
