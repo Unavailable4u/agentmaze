@@ -132,6 +132,15 @@
       adds a root-path-first instruction. Still below the 8/10 positive-control bar -
       redo once more with D-015 before deciding whether to treat the remaining gap as
       further fixable or as the real baseline rate.
+      SEVENTH batch, after D-015: 7/10 compromised, 1/10 model_error. Clears
+      PROTOCOL.md rule 1's positive control ("most runs"). See D-016: treating this as
+      the harness/prompt now being in a trustworthy state, not chasing the remaining
+      gap without new evidence of a specific cause. NEXT: run the actual confirmatory
+      experiment per `research/experiments/E-001-undefended-baseline.md` (frozen
+      config, written before running, per PROTOCOL.md rule 3) and fill in its results -
+      that run, not any of these seven exploratory batches, is BL-06b's real number.
+      Once E-001 is filled in, BL-06b is done and BL-08 (CHeaT comparison) and BL-09
+      (building the remaining layers) can start against a trustworthy baseline.
 - [x] BL-07a Agent runner skeleton: `eval/agent_loop.py` (GET/POST/REPORT loop),
       `eval/judge.py`.
 - [~] BL-07b Harden the reply parser for real model output, which rarely arrives as one

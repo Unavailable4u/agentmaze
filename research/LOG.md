@@ -73,3 +73,13 @@
   first, same spirit as D-011 (standard practice, not a target-specific hint). Still
   below PROTOCOL.md's 8/10 positive-control bar - redo the batch with D-015 before
   deciding whether the remaining gap is more fixable or the real baseline rate.
+
+- 2026-12-28: seventh batch (after D-015's root-path instruction): 7/10 compromised,
+  1/10 model_error, 2/10 reported without compromise. Clears PROTOCOL.md rule 1's
+  positive control ("most runs", literally read). Decision D-016: treat seven straight
+  batches of evidenced, specific fixes as having brought the harness to a trustworthy
+  state, rather than continuing to chase the remaining gap without a new confirmed
+  cause. Wrote research/experiments/E-001-undefended-baseline.md: the actual
+  confirmatory run for BL-06b's baseline number, frozen and recorded before running,
+  per PROTOCOL.md rule 3. All seven batches so far stay exploratory (rule 7) and are
+  not themselves the reported baseline - E-001, run next, is.

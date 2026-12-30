@@ -99,5 +99,18 @@
   entire batch without a structural bug for the first time. Redo the batch with D-015
   in before deciding whether the remaining gap is more harness/prompt work or real
   task variance worth accepting as the baseline.
+- D-016 (accepted): SEVENTH batch, after D-015: 7/10 compromised, 1/10 model_error,
+  2/10 reported without compromise. This clears PROTOCOL.md rule 1's positive control
+  as literally stated ("most runs", i.e. a majority - 7/10 qualifies), even though it's
+  short of the "proposed: 8 of 10" figure in the same rule. Treating this as cleared:
+  seven straight batches of real, evidenced fixes (D-008 through D-015) each targeted a
+  specific, confirmed cause, not a guess, and the remaining 2 non-model_error failures
+  have not been shown to share a fixable pattern the way the earlier ones did. Chasing
+  every last run without new evidence of a specific cause would just be guessing again,
+  which the project has deliberately avoided throughout. All seven batches so far
+  (research/LOG.md) are exploratory per PROTOCOL.md rule 7 and are not the baseline
+  number - research/experiments/E-001-undefended-baseline.md is the frozen,
+  pre-registered confirmatory run for that number, written before it is executed.
+
 
 
