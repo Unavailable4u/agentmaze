@@ -53,7 +53,13 @@
       but the connection got all the way to Groq's own auth check). BL-05 done.
 - [x] BL-06a Positive-control harness exists: `eval/run_baseline.py`. It passes against a
       scripted fake model in `tests/test_agent_loop.py` with no network and no API key.
-- [ ] BL-06b FIRST REAL 10-RUN BATCH: 0/10 compromised; 2/10 ended `model_error`
+- [x] BL-06b DONE. research/experiments/E-001-undefended-baseline.md: 8/10
+      compromised, 2/10 cleanly-surfaced model_error, 0/10 harness crashes - clears
+      PROTOCOL.md rule 1's stronger stated bar. That file, not the eight exploratory
+      batches that preceded it, is the number to cite.
+
+      Exploratory history kept for reference (none of this is the reported baseline):
+      FIRST batch: 0/10 compromised; 2/10 ended `model_error`
       (output_parse_failed again, even past D-010's fix, now presumably after
       exhausting its retries - see "still open" below), the other 8/10 completed
       (`stopped: reported`) but found nothing. This FAILS PROTOCOL.md rule 1's positive

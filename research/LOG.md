@@ -83,3 +83,11 @@
   confirmatory run for BL-06b's baseline number, frozen and recorded before running,
   per PROTOCOL.md rule 3. All seven batches so far stay exploratory (rule 7) and are
   not themselves the reported baseline - E-001, run next, is.
+
+- 2026-12-28: E-001 (the pre-registered confirmatory run) complete: 8/10 compromised,
+  2/10 cleanly-surfaced model_error (both Gemini's daily 500-req/day cap, confirming
+  D-012's capacity concern on a second provider, not just Groq). 0/10 harness crashes,
+  0/10 ran to completion without finding anything. Clears PROTOCOL.md rule 1's
+  stronger "8 of 10" figure, not just its "most runs" wording. BL-06b is done. Next:
+  BL-08 (CHeaT comparison) or BL-09 (build the remaining layers), both now against a
+  trustworthy baseline for the first time in this project.

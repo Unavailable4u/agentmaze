@@ -47,7 +47,11 @@
   Re-run a batch after this and compare the pass rate against the pre-D-011 0/10
   before drawing any conclusion about the system prompt's effect, same as every other
   single-variable change so far.
-- D-012 (open): Groq's free tier is 100 requests/day - confirmed in practice: today's
+- D-012 (open, now confirmed on a second provider too): E-001's confirmatory run hit
+  Gemini's own daily cap (500 requests/day) on its last 2 of 10 runs - this is not a
+  Groq-only problem, and will keep recurring at the planned matrix's scale regardless
+  of which single free-tier provider is used.
+  Groq's free tier is 100 requests/day - confirmed in practice: today's
   iterative testing alone used all 100, and a single 10-run batch can cost well over
   that on its own (each real run makes several model calls, more with retries). The
   full planned matrix (research/PROTOCOL.md: ~600 runs for BL-06b alone, before CHeaT
